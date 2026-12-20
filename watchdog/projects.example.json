@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "Motos02": { "port": 3050 },
+    "kaiross01": { "port": 3400 }
+  }
+}
