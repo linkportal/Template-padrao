@@ -1,0 +1,20 @@
+# Segredos — nunca no GitHub
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*
+*secret*
+
+# Dependências e saídas
+node_modules/
+dist/
+.wrangler/
+
+# Backups e arquivos temporários
+_Bak/
+*.zip
+*.log
+.DS_Store
+Thumbs.db

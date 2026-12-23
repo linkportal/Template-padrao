@@ -1,0 +1,9 @@
+{
+  "description": "Peças comuns de todos os projetos do Renato: API Node/Worker sem dependências, Neon, transporte de dados, chaves, mensagens, preços e Atualizar a versão.",
+  "name": "framework-renato",
+  "private": true,
+  "scripts": {
+    "test": "node test/teste.cjs && node test/teste-configurar.cjs"
+  },
+  "version": "0.1.0"
+}
