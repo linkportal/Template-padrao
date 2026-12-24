@@ -199,57 +199,108 @@ Logzz e invista-top. Verificado: 20/20 projetos com configurar e
 6 itens; nenhum dado existente tocado; `configuracoes` do kaiross
 mantida. Detalhe no INVENTARIO-PROJETOS.md.
 
-## Automação de projeto novo (24/12/2026)
+## Automação de projeto novo completa (24/12/2026)
 
-Pedido do Renato: ao iniciar um projeto novo, Muse já coleta as
-informações e cria os 4 objetos Deploy, Conexao, Espacos e Segredos
-automaticamente. Implementado em `ferramentas/criar-projeto.cjs`:
+Projeto novo nasce completo, sem cartão de pendências (reforço do
+Renato abaixo). Implementado em `ferramentas/criar-projeto.cjs` +
+`ferramentas/neon-conector.py` (ponte com o conector Neon autorizado,
+chave no cofre por surrogate):
 
 ```bash
-node ferramentas/criar-projeto.cjs "Meu Projeto" \
-  --repo linkportal/MeuProjeto --url https://meu-projeto.workers.dev
-node ferramentas/criar-projeto.cjs "Meu Projeto" --dry-run  # só plano + cartão
+node ferramentas/criar-projeto.cjs "Meu Projeto"
+node ferramentas/criar-projeto.cjs "Meu Projeto" --dry-run  # só o plano
+node ferramentas/criar-projeto.cjs "Meu Projeto" --aposentar
 ```
 
-Um comando, idempotente (rodar de novo não duplica):
+Um comando dado o nome, idempotente, tudo pelas conexões
+autorizadas; nenhum valor de chave impresso, gravado em arquivo do
+repo ou devolvido no resultado:
 
-1. **Neon**: um projeto Neon por projeto. Com `NEON_API_KEY` no
-   ambiente, reaproveita o existente (`--neon-projeto` nome/id ou
-   pelo nome) ou cria um novo pela API; sem a chave, usa
-   `--neon-projeto` como referência e deixa a criação como pendência
-   no cartão. A connection string devolvida pela API fica só em
-   memória — nunca impressa, gravada ou devolvida no resultado.
-2. **Tabela `configurar` A–F vazia** no banco do projeto quando há
-   conexão (API do Neon ou `DATABASE_URL` no ambiente), com
-   `on conflict do nothing`: valores existentes nunca são tocados.
-   Sem conexão, vira pendência (a tabela nasce na primeira gravação
-   do Admin).
-3. **VFP05** (`https://vfp05.linkportal.workers.dev`, `--vfp05-url`
-   muda, `--sem-vfp05` pula): registra o projeto em `projetos` e os
-   4 objetos ligados por `id_projeto` — Deploy (plataforma/url/
-   health), Conexao (projeto Neon/banco), Espacos (repo/pasta/
-   Space/pasta de backup) e Segredos (6 linhas A–F só nome + "onde
-   pegar", configurada=false, nenhum valor). O registro em
-   `projetos` já nasce com uma informação por coluna (VFP05 1.3.0:
-   nome limpo sem "Neon:", `banco_de_dados`, `deploy`, `espacos`,
-   `segredos` = resumo A–F sem valores, `backups` — `--backups`,
-   padrão `<pasta>/backups` — e `estado` ativo com url / vazio sem);
-   projeto antigo reaproveitado só tem coluna vazia preenchida e o
-   nome limpo, sem apagar edição manual. Payloads validados pelas
-   definições de `objetos/*.cjs`; existência conferida antes de
-   criar, por chave natural de cada objeto.
-4. **Pasta local** de `template-projeto/` (padrão `../<slug>`,
-   `--pasta` muda, `--sem-pasta` pula), serviço renomeado para
-   `<slug>-api`, requires apontando para a `api/` do framework;
-   pasta existente com conteúdo nunca é sobrescrita.
-5. **`CARTAO-PROJETO.md`** na pasta e impresso na tela: o que foi
-   criado, pendências e as chaves A–F com "Onde pegar" para o
-   Renato preencher no Admin, uma por vez. Sem nenhum valor de
-   chave.
+1. **Neon**: cria/localiza o projeto Neon próprio (um por projeto;
+   lista com `limit=100` — a página padrão esconde projetos) e o
+   banco dele (slug com `_`; projeto existente com configurar
+   preenchida reaproveita esse banco). Connection string só em
+   memória.
+2. **Configurar A–F preenchida**: A) `ADMIN_TOKEN` gerado (nunca
+   regenera token válido), B) `DATABASE_URL` do banco deste projeto,
+   C/D/E copiados da configurar padrão (motos, depois vfp; a de mais
+   chaves preenchidas) só se válidos — C conferida na API do Neon, D
+   no verify do Cloudflare (inválida não é copiada e não trava nada:
+   quem publica é o conector), E pelo formato — F) `PASTA_BACKUP`
+   padrão. Segredos criptografados AES-256-GCM (`api/configurar.cjs`
+   deriva a chave da `DATABASE_URL` quando não há `CHAVE_INTERNA`, e
+   o base64 virou WebCrypto puro para rodar no Worker).
+3. **Espaço de código**: pasta do `template-projeto/` com o
+   framework embutido em `api/` (nucleo/configurar/neon/
+   servidor-framework — repo autossuficiente) + repo GitHub criado
+   (`create_repository`, privado por padrão) e empurrado pelo
+   conector, quando o App permite.
+4. **Worker inicial** publicado pelo conector Cloudflare
+   (`montarWorker` completo: núcleo + Neon + Configurar + páginas
+   embutidas), secrets `DATABASE_URL`/`ADMIN_TOKEN` aplicados no
+   mesmo passo sem expor valor, rota workers.dev ligada, health e
+   estados A–F do Admin conferidos ao vivo.
+5. **VFP05**: projeto (uma informação por coluna, resumo A–F com os
+   estados reais) + Deploy/Conexao/Espacos/Segredos ligados por
+   `id_projeto`, Segredos só nome/estado — `objetos/Segredos.cjs`
+   aceita registrar/atualizar só o estado `configurada`, sem o valor
+   passar pelo VFP05.
+6. **`--aposentar`**: marca estado/status aposentado no VFP05 e
+   desliga a rota workers.dev, sem apagar banco, repo, Worker nem
+   dados (reversível). Sem `CARTAO-PROJETO.md`: a saída é o resumo do
+   que foi feito.
 
-Testes: `node test/teste-criar-projeto.cjs` (Neon e VFP05 falsos em
-memória + SQL falso; dry-run sem rede/pasta, criação completa,
-segunda rodada sem duplicar, caminho sem `NEON_API_KEY`). Nenhum
-projeto real foi tocado na implementação — só leitura de health e
-das listas do VFP05 para confirmar o formato das rotas. Não
-publicado no GitHub nesta rodada (coordenador publica).
+Testes: `node test/teste-criar-projeto.cjs` (Neon/GitHub/Cloudflare/
+VFP05 falsos em memória + SQL com estado; dry-run sem rede, criação
+completa com D inválido, segunda rodada sem duplicar nem regenerar
+token, aposentadoria, projeto legado sem conexões). Teste ponta a
+ponta com projeto real registrado na seção seguinte quando rodar.
+
+## Projeto novo nasce completo, sem cartão (24/12/2026)
+
+Reforço do Renato: nada de cartão de pendências. Projeto novo (e
+projeto existente a completar) nasce completo: o Renato desenha, o
+Muse configura direto pelas conexões autorizadas — Deploy,
+Conexao, Espacos e Segredos na tabela `configurar` daquele projeto
+— gerando/copiando o válido e publicando/aplicando segredos sem
+expor valor (chat, cartão de aprovação e tela só veem estado
+configurada/não). Só para se for tecnicamente impossível sem um
+segredo que só ele tem, entregando o resto pronto e uma frase com o
+clique dele. O `CARTAO-PROJETO.md` da automação deixa de ser o
+produto: no máximo registro do que foi feito.
+
+### Evidência do teste ponta a ponta (24/12/2026)
+
+`node ferramentas/criar-projeto.cjs "Teste Automacao 01"` com projeto
+real, depois `--aposentar`:
+
+- Neon: projeto `teste-automacao-01` (`orange-king-06182268`) +
+  banco `teste_automacao_01` criados pelo conector; os 20 projetos
+  existentes intactos (21 no total com o de teste).
+- Configurar A–F: A gerado, B banco novo, C copiada válida da
+  configurar padrão (motos/neondb), D **não copiada** (guardada
+  inválida; não travou nada, sem cartão), E copiada, F padrão —
+  resumo `A sim · B sim · C sim · D não · E sim · F sim`, segredos
+  criptografados, nenhum valor exibido.
+- Pasta `~/workspace/projetos/teste-automacao-01` do template com
+  framework embutido. Repo GitHub **não criado**: o App não tem
+  permissão de criar repositórios (403 `Resource not accessible by
+  integration`) — registrado no resumo, projeto nasceu completo sem
+  repo; quando o repo existir e estiver selecionado no App, rodar o
+  comando empurra tudo em um push único.
+- Worker `teste-automacao-01-api` publicado em uma chamada única do
+  conector (código + secrets + rota), health ao vivo
+  `database=neon conectado, escrita=com token Admin`, Admin A–F
+  conferido com o token gerado (só estados), sem token = 401.
+- VFP05: projeto id 29 + Deploy/Conexao/Espacos (1 cada) + Segredos
+  (6, só nome/onde pegar). A API ao vivo do VFP05 ainda recusa o
+  campo de estado `configurada` em Segredos (framework já aceita em
+  `objetos/Segredos.cjs`; falta publicar no VFP05) — resumo A–F no
+  grid está correto.
+- Idempotência provada em rodada repetida (tudo "já existia",
+  token não regenerado). Aposentado: estado `concluido`, rota
+  workers.dev desligada (404), banco/repo local/Worker/secrets e
+  dados mantidos, nada apagado dos 20.
+- Lote/mínimo de cartões: configurar em um upsert, Worker em uma
+  publicação, GitHub em um push com todos os arquivos, framework no
+  Template-padrao em um snapshot único.

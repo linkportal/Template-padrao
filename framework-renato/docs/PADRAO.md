@@ -44,20 +44,38 @@
   Peças: `api/configurar.cjs`, `web/admin-configuracoes.html`,
   modelo pronto em `template-projeto/`. Primeira vez sem token =
   modo inicial; depois que o ADMIN_TOKEN é salvo, a tela trava.
-- **Projeto novo em um comando (24/12/2026)**: ao iniciar um projeto,
-  Muse roda `node ferramentas/criar-projeto.cjs "Nome" [--repo
-  dono/repo] [--url https://...] [--neon-projeto nome] [--pasta
-  caminho]` (antes, `--dry-run` para conferir o plano e o cartão).
-  A automação coleta/cria sozinha: o projeto Neon daquele projeto
-  (existente ou novo via API, com `NEON_API_KEY` no ambiente; sem
-  ela, pendência no cartão), a tabela `configurar` A–F vazia, o
-  registro no VFP05 já com uma informação por coluna em `projetos`
-  (nome limpo, banco_de_dados, deploy, espacos, segredos = resumo
-  A–F sem valores, backups, estado) e os 4 objetos **Deploy,
-  Conexao, Espacos e Segredos** ligados por `id_projeto` (Segredos
-  só nome e "onde
-  pegar", nenhum valor), a pasta local do `template-projeto/` e o
-  `CARTAO-PROJETO.md` com as chaves A–F para o Renato preencher no
-  Admin, uma por vez. Idempotente: rodar de novo não duplica nem
-  sobrescreve pasta/valores existentes; nenhum valor de chave é
-  impresso ou gravado no cartão.
+- **Projeto novo em um comando, completo (24/12/2026)**: ao iniciar
+  um projeto, Muse roda `node ferramentas/criar-projeto.cjs "Nome"`
+  (antes, `--dry-run` para conferir o plano). Pelas conexões
+  autorizadas (Neon/GitHub/Cloudflare pelo conector), a automação:
+  cria/localiza o projeto Neon próprio e o banco; preenche a
+  `configurar` A–F (A gerado, B banco novo, C/D/E copiados da
+  configurar padrão — motos/vfp — só se válidos, D inválido não copia
+  e não trava, F padrão; segredos criptografados AES-256-GCM, chave
+  derivada da `DATABASE_URL` quando não há `CHAVE_INTERNA`); cria a
+  pasta do `template-projeto/` com framework embutido e o repo
+  GitHub; publica o Worker inicial com secrets aplicados sem expor
+  valor e confere health/Admin; registra no VFP05 o projeto (uma
+  informação por coluna) e os 4 objetos **Deploy, Conexao, Espacos e
+  Segredos** (só nome/estado, nenhum valor). Idempotente.
+  `--aposentar` marca aposentado e desliga a rota sem apagar dados.
+- **Projeto novo nasce completo, sem cartão (24/12/2026, reforço do
+  Renato)**: nada de cartão de pendências. O Renato desenha; o Muse
+  configura direto pelas conexões autorizadas — Deploy, Conexao,
+  Espacos e Segredos — gerando/copiando o que for válido (token do
+  Admin, connection string do Neon daquele projeto, chaves da conta
+  já válidas), gravando na tabela `configurar` daquele projeto e
+  publicando/aplicando os segredos nas plataformas, sem nenhum valor
+  passar pelo chat, por cartão de aprovação ou pela tela (só estado
+  configurada/não). Só para se for tecnicamente impossível sem um
+  segredo que só o Renato tem — e aí entrega todo o resto pronto e
+  diz em uma frase qual é o clique dele. Vale também para completar
+  projeto existente: preencher o que falta direto, não devolver
+  lista de pendências para ele resolver.
+- **Escritas em lote, mínimo de cartões (24/12/2026)**: nada picado.
+  Toda publicação é uma escrita só por destino: GitHub = um push
+  único com todos os arquivos; Cloudflare = uma publicação única por
+  Worker (código + secrets + rota na mesma chamada do conector);
+  configurar A–F = um upsert em lote; framework no Template-padrao =
+  um snapshot único. Agrupar tudo antes de pedir aprovação: o Renato
+  não recebe cartão repetido para pedaços da mesma entrega.

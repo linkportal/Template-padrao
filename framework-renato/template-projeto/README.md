@@ -1,40 +1,40 @@
 # Projeto novo — padrão Renato
 
-Todo projeto começa assim: **site simples + Admin de Configurações**,
-um projeto Neon só dele, com a tabela `Configurar` dele. Você coloca
-as chaves na tela do Admin; o sistema guarda na Configurar e faz os
-cadastros nas plataformas sozinho. Chave nunca vai para o chat.
+**Projeto novo nasce completo, sem cartão de pendências.** Um comando
+do framework-renato faz tudo pelas conexões autorizadas:
 
-## Passo a passo
+```bash
+node ferramentas/criar-projeto.cjs "Nome do Projeto"
+```
 
-1. **Copiar esta pasta** e trocar o nome do projeto em
-   `api/servidor.cjs` (`servico`, tabelas do negócio).
-2. **Banco**: criar o projeto Neon deste sistema (um por projeto) —
-   a tabela `Configurar` é criada sozinha na primeira gravação, se
-   ainda não existir.
-3. **Rodar local**: `node api/servidor.cjs` e abrir
-   `http://localhost:3400/admin`.
-4. **Preencher as chaves, uma por vez**, cada uma com seu Salvar:
-   - A) `ADMIN_TOKEN` — você inventa; é a senha do Admin.
-   - B) `DATABASE_URL` — Neon → projeto → Connect → copiar.
-   - C) `NEON_API_KEY` — Neon → Account settings → API keys.
-   - D) `CLOUDFLARE_API_TOKEN` — Cloudflare → My Profile → API
-     Tokens → Create Token, permissão **Workers Scripts: Edit**.
-   - E) `CLOUDFLARE_ACCOUNT_ID` — Cloudflare → Workers & Pages,
-     coluna da direita.
-   - F) `PASTA_BACKUP` — pasta de backup na sua máquina.
-   A tela mostra só “configurada / não configurada”, nunca o valor.
-   Depois que A é salva, a tela passa a pedir o token para abrir.
-5. **Aplicar nas plataformas**: botão no fim da tela do Admin —
-   grava `DATABASE_URL` e `ADMIN_TOKEN` como segredos do Worker no
-   Cloudflare automaticamente, usando a chave D. Sem clicar lá.
-6. **Publicar**: gerar o Worker pelo framework (`montarWorker`) e
-   publicar; o site e o Admin vão junto.
+Ele cria/localiza o projeto Neon próprio e o banco, preenche a tabela
+`configurar` A–F (gera o gerável, copia o válido da configurar
+padrão), cria a pasta e o repo GitHub, publica o Worker no Cloudflare
+com os secrets aplicados sem expor valor, e registra o projeto + os 4
+objetos (Deploy, Conexao, Espacos, Segredos) no VFP05. Renato só
+desenha sistemas/projetos — não caça chave, não cadastra nada na mão,
+não recebe cartão para preencher.
 
-## Regras
+Esta pasta é o template: site simples + Admin de Configurações, com
+o framework embutido em `api/` (`nucleo`, `configurar`, `neon`,
+`servidor-framework`), para o repo do projeto ser autossuficiente.
 
-- Uma chave por vez, cada uma com seu Salvar e seu “Onde pegar”.
-- Valor guardado criptografado na `Configurar` quando o servidor
-  tem `CHAVE_INTERNA`; nunca exibido de volta.
-- Erro fica fixo e copiável; sucesso some em 6 segundos.
-- Um projeto Neon por projeto; nunca banco de um dentro do outro.
+## Chaves A–F (tabela `configurar` deste projeto)
+
+- A) `ADMIN_TOKEN` — gerado pela automação, guardado criptografado.
+- B) `DATABASE_URL` — banco Neon novo deste projeto, criptografada.
+- C) `NEON_API_KEY` — copiada da configurar padrão se válida.
+- D) `CLOUDFLARE_API_TOKEN` — copiada só se válida; inválida não é
+  copiada e não trava nada (quem publica é o conector autorizado).
+- E) `CLOUDFLARE_ACCOUNT_ID` — copiada da configurar padrão.
+- F) `PASTA_BACKUP` — padrão `<pasta>/backups`.
+
+A tela do Admin (`/admin`) mostra só “configurada / não configurada”,
+nunca o valor; cada chave tem sua caixa, seu Salvar e seu “Onde
+pegar”, para troca manual quando o Renato quiser. Valor nunca vai
+para o chat nem para arquivo do repo.
+
+## Rodar local
+
+`node api/servidor.cjs` e abrir `http://localhost:3400/admin`
+(`DATABASE_URL`/`ADMIN_TOKEN` vêm do ambiente).

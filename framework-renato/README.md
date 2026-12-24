@@ -12,48 +12,49 @@ começa do zero: ele usa estas peças e só escreve o que é dele
 O mesmo código roda na máquina e na nuvem; os dois consultam o
 mesmo banco Postgres no Neon — o que grava num lado aparece no outro.
 
-## Como um projeto novo usa — um comando só
+## Como um projeto novo usa — um comando só, nasce completo
 
-Ao iniciar um projeto novo, a automação coleta/cria tudo que se
-repete — inclusive os 4 objetos **Deploy, Conexao, Espacos e
-Segredos** — sem caçar informação em cada plataforma:
+**Projeto novo nasce completo, sem cartão de pendências** (padrão do
+Renato, 24/12/2026): ele só desenha sistemas/projetos; a automação
+faz tudo pelas conexões autorizadas (Neon, GitHub e Cloudflare pelo
+conector do Muse), inclusive os 4 objetos **Deploy, Conexao,
+Espacos e Segredos**:
 
 ```bash
-node ferramentas/criar-projeto.cjs "Meu Projeto" \
-  --repo linkportal/MeuProjeto \
-  --url https://meu-projeto.workers.dev \
-  --space meu-projeto
+node ferramentas/criar-projeto.cjs "Meu Projeto"
 # conferir antes, sem criar nada:
 node ferramentas/criar-projeto.cjs "Meu Projeto" --dry-run
 ```
 
-O que é criado automaticamente (idempotente: rodar de novo não
-duplica nada):
+O que é criado/preenchido automaticamente (idempotente: rodar de
+novo não duplica nem regenera o que já existe):
 
-1. **Projeto Neon** — um só para este projeto. Com `NEON_API_KEY` no
-   ambiente, usa o existente (`--neon-projeto nome-ou-id`, ou pelo
-   nome do projeto) ou cria um novo pela API do Neon. Sem a chave,
-   usa `--neon-projeto` como referência e deixa a criação como
-   pendência no cartão.
-2. **Tabela `configurar` A–F vazia** no banco do projeto, quando há
-   como conectar (connection string da API do Neon ou `DATABASE_URL`
-   no ambiente, usada só em memória — nunca impressa nem gravada).
-   Valores já existentes nunca são tocados.
-3. **VFP05** — o projeto e os 4 objetos de estrutura (Deploy,
-   Conexao, Espacos e Segredos com as 6 chaves A–F só pelo nome,
-   "não configurada"), ligados por `id_projeto`, pela API do VFP05.
-4. **Pasta local** a partir de `template-projeto/` (padrão:
-   `../<slug>` ao lado do framework; `--pasta` muda), com o nome do
-   serviço já trocado. Pasta existente nunca é sobrescrita.
-5. **`CARTAO-PROJETO.md`** na pasta: o que foi criado, as pendências
-   e as chaves A–F que o Renato preenche no Admin, uma por vez, com
-   "Onde pegar". Nenhum valor de chave no cartão.
+1. **Projeto Neon próprio + banco** — cria/localiza pelo conector
+   autorizado (ou `NEON_API_KEY` no ambiente), um projeto Neon por
+   projeto, com o banco dele.
+2. **Configurar A–F preenchida** — A) `ADMIN_TOKEN` gerado, B)
+   `DATABASE_URL` do banco novo, C) `NEON_API_KEY`, D)
+   `CLOUDFLARE_API_TOKEN` e E) `CLOUDFLARE_ACCOUNT_ID` copiados da
+   configurar padrão só se válidos (D inválido não é copiado e não
+   trava nada), F) `PASTA_BACKUP` padrão. Segredos criptografados
+   (AES-256-GCM); nenhum valor exibido, impresso ou gravado em
+   arquivo do repo.
+3. **Espaço de código** — pasta local do `template-projeto/` com o
+   framework embutido (repo autossuficiente) + repo GitHub criado e
+   empurrado pelo conector, quando o App permite.
+4. **Worker inicial no Cloudflare** pelo conector, com os secrets
+   `DATABASE_URL` e `ADMIN_TOKEN` aplicados sem expor valor: site
+   simples + Admin de Configurações + API já no ar, health conferido.
+5. **VFP05** — projeto registrado (uma informação por coluna) + os 4
+   objetos ligados por `id_projeto`; Segredos só nome e estado
+   configurada/não, nenhum valor.
 
-Opções: `--dry-run`, `--neon-projeto`, `--repo`, `--pasta`, `--url`,
-`--descricao`, `--plataforma`, `--space`, `--banco`, `--sem-vfp05`,
-`--sem-pasta`, `--cartao` (`--ajuda` mostra tudo). Depois do comando,
-o Renato só preenche as chaves A–F na tela do Admin e clica em
-"Aplicar nas plataformas".
+Sem `CARTAO-PROJETO.md`, sem lista de pendências para o Renato
+resolver. Opções: `--dry-run`, `--aposentar` (marca aposentado e
+desliga a rota, sem apagar nada), `--neon-projeto`, `--banco`,
+`--repo`, `--publico`, `--pasta`, `--descricao`, `--space`,
+`--backups`, `--fonte-configurar`, `--sem-github`, `--sem-worker`,
+`--sem-copiar`, `--sem-vfp05`, `--sem-pasta` (`--ajuda` mostra tudo).
 
 ### Por baixo / caminho manual
 
@@ -122,7 +123,7 @@ sozinho, e nenhum valor de chave passa pelo chat.
 | `web/preco.ts` | Preço | Preço em reais sempre com 2 casas; desconto só quando o original é maior |
 | `web/mensagens.ts` | Mensagens | Erro fixo na tela com botão Copiar; sucesso some em 6 segundos |
 | `template-projeto/` | Projeto novo pronto | Site simples + Admin, para copiar e começar |
-| `ferramentas/criar-projeto.cjs` | Automação de projeto novo | Um comando cria Neon + `configurar` A–F + projeto e 4 objetos no VFP05 + pasta + cartão (acima) |
+| `ferramentas/criar-projeto.cjs` | Automação de projeto novo | Um comando, projeto nasce completo sem cartão: Neon+banco, configurar A–F preenchida, pasta+repo, Worker com secrets, VFP05 com 4 objetos (acima) |
 | `objetos/` | Objetos de estrutura | `Deploy`, `Conexao`, `Espacos` e `Segredos` (abaixo) |
 | `docs/PADRAO.md` | Padrão comum | Resumo das regras que valem para todos os projetos |
 
@@ -165,7 +166,7 @@ Roda `test/teste.cjs` (núcleo, Worker gerado, manifesto),
 `test/teste-configurar.cjs` (Admin de Configurações com loja em
 memória e Cloudflare simulado), `test/teste-objetos.cjs` (os 4
 objetos com SQL falso) e `test/teste-criar-projeto.cjs` (automação
-de projeto novo com Neon e VFP05 falsos em memória, dry-run e
+de projeto novo completo com Neon/GitHub/Cloudflare/VFP05 falsos em memória, dry-run e
 idempotência — nenhum projeto real é tocado).
 
 Detalhe do que veio de cada projeto e o que falta migrar:

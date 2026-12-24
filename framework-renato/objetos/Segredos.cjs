@@ -21,7 +21,10 @@ const def = {
       descricao: 'nome da chave (ex.: DATABASE_URL, ADMIN_TOKEN)' },
     onde_pegar: { descricao: 'lembrete/link de onde a chave é gerada' },
   },
-  camposExtras: ['valor'],
+  // 'configurada' entra só como ESTADO (sim/não) para a automação de
+  // projeto novo registrar que a chave foi preenchida na configurar
+  // do próprio projeto — sem o valor passar pelo VFP05.
+  camposExtras: ['valor', 'configurada'],
   // valor_criptografado NUNCA sai daqui.
   colunasLeitura: 'id, id_projeto, chave, onde_pegar, criptografado, configurada, criado_em, atualizado_em',
 };
@@ -71,7 +74,8 @@ const Segredos = {
       return crud.criar(sql, dados, async (valores, brutos) => {
         const valor = String((brutos && brutos.valor) || '').trim();
         valores.valor_criptografado = valor ? await criptografar(valor, chaveInterna) : null;
-        valores.configurada = !!valor;
+        valores.configurada = !!valor ||
+          Boolean(brutos && brutos.configurada === true);
         valores.criptografado = true;
       });
     },
@@ -81,6 +85,11 @@ const Segredos = {
         if (valor) {
           valores.valor_criptografado = await criptografar(valor, chaveInterna);
           valores.configurada = true;
+          valores.criptografado = true;
+        } else if (brutos && typeof brutos.configurada === 'boolean') {
+          // Só o estado, sem valor: a chave mora na configurar do
+          // projeto; aqui fica registrado que ela está preenchida.
+          valores.configurada = brutos.configurada;
           valores.criptografado = true;
         }
       });

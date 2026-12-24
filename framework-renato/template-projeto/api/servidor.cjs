@@ -1,39 +1,28 @@
-// Projeto novo no padrão Renato: site simples + Admin de Configurações.
-// Copie esta pasta, troque nome/versão/tabelas e rode: node api/servidor.cjs
+// Projeto no padrão Renato: site simples + Admin de Configurações.
+// Nasce completo pela automação do framework-renato
+// (ferramentas/criar-projeto.cjs): Neon próprio, configurar A–F
+// preenchida, repo, Worker publicado com secrets, registro no VFP05.
+// Rodar local: node api/servidor.cjs  (DATABASE_URL/ADMIN_TOKEN no
+// ambiente; nunca no código, nunca no chat)
 'use strict';
 const fs = require('fs');
-const http = require('http');
 const path = require('path');
-const { criarApi } = require('../../api/nucleo.cjs');
-const { criarConfigurar, lojaSql } = require('../../api/configurar.cjs');
-const { sqlNeon } = require('../../api/neon.cjs');
+const { criarServidor } = require('./servidor-framework.cjs');
 
 const config = {
   servico: 'meu-projeto-api',       // nome do Worker no Cloudflare
   versao: '0.1.0',
   tabelas: ['produtos', 'categorias', 'settings'],
   publicas: ['produtos', 'categorias', 'settings'],
+  paginas: {
+    index: fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'),
+    admin: fs.readFileSync(path.join(__dirname, '..', 'public', 'admin.html'), 'utf8'),
+  },
 };
-const api = criarApi(config);
-const configurar = criarConfigurar({ loja: lojaSql(sqlNeon), workerNome: config.servico });
-const env = process.env; // DATABASE_URL, ADMIN_TOKEN, CHAVE_INTERNA vêm do ambiente/secret
 
-const porta = process.env.PORT || 3400;
-http.createServer(async (req, res) => {
-  const partes = [];
-  for await (const p of req) partes.push(p);
-  const pedido = new Request('http://localhost:' + porta + req.url, {
-    method: req.method, headers: req.headers,
-    body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(partes),
-  });
-  let resposta = await configurar.tratar(pedido, env);
-  if (!resposta && req.url.startsWith('/api/')) resposta = await api.tratar(pedido, env);
-  if (!resposta) { // site simples + admin
-    const arquivo = req.url.startsWith('/admin') ? 'admin.html' : 'index.html';
-    const html = fs.readFileSync(path.join(__dirname, '..', 'public', arquivo), 'utf8');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(html);
-  }
-  res.writeHead(resposta.status, Object.fromEntries(resposta.headers.entries()));
-  res.end(Buffer.from(await resposta.arrayBuffer()));
-}).listen(porta, () => console.log(config.servico + ' em http://localhost:' + porta + ' — Admin em /admin'));
+if (require.main === module) {
+  const porta = process.env.PORT || 3400;
+  criarServidor(config, porta).listen(porta, () =>
+    console.log(config.servico + ' em http://localhost:' + porta + ' — Admin em /admin'));
+}
+module.exports = { config };

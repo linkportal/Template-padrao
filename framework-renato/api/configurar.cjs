@@ -55,13 +55,21 @@ function json(status, corpo) {
 const erro = (status, msg) => Object.assign(new Error(msg), { status });
 
 // ---- criptografia AES-256-GCM (WebCrypto: Node 20+ e Worker) ----
+// Material da chave: CHAVE_INTERNA do servidor quando existe; senão a
+// própria DATABASE_URL (que já é secret do Worker/ambiente e é quem
+// dá acesso à tabela). Assim projeto novo nasce com os valores
+// criptografados sem ninguém precisar inventar/cadastrar outra chave:
+// quem tem a connection string (Renato no Neon, o Worker no secret)
+// consegue abrir; quem só lê a tabela por outro caminho, não.
 async function chaveCrypto(env) {
-  const segredo = env.CHAVE_INTERNA || env.CONFIG_SECRET;
+  const segredo = (env && (env.CHAVE_INTERNA || env.CONFIG_SECRET)) ||
+    (env && env.DATABASE_URL);
   if (!segredo) return null;
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(segredo));
   return crypto.subtle.importKey('raw', hash, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
-const b64 = (buf) => Buffer.from(buf).toString('base64');
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const deB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function criptografar(env, texto) {
   const k = await chaveCrypto(env);
   if (!k) return texto;
@@ -72,10 +80,10 @@ async function criptografar(env, texto) {
 async function descriptografar(env, guardado) {
   if (!guardado || !String(guardado).startsWith('enc:v1:')) return guardado;
   const k = await chaveCrypto(env);
-  if (!k) throw erro(503, 'Chave guardada criptografada, mas CHAVE_INTERNA não está no servidor');
+  if (!k) throw erro(503, 'Chave guardada criptografada, mas CHAVE_INTERNA/DATABASE_URL não está no servidor');
   const [, , ivB64, dadosB64] = String(guardado).split(':');
   const claro = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: Buffer.from(ivB64, 'base64') }, k, Buffer.from(dadosB64, 'base64'));
+    { name: 'AES-GCM', iv: deB64(ivB64) }, k, deB64(dadosB64));
   return new TextDecoder().decode(claro);
 }
 
@@ -193,4 +201,5 @@ function criarConfigurar(opcoes) {
   return { tratar, aplicar, valores, CATALOGO: catalogo };
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { criarConfigurar, lojaSql, CATALOGO };
+if (typeof module !== 'undefined' && module.exports)
+  module.exports = { criarConfigurar, lojaSql, CATALOGO, criptografar, descriptografar };
