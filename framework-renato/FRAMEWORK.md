@@ -90,7 +90,43 @@ código) e Segredos (chaves criptografadas) novos, Conexao enriquecida
 com projetoNeon/bancoDados/branch. Métodos e funções de cada objeto
 em arquivo separado com o mesmo nome: `objetos/Deploy.cjs`,
 `objetos/Conexao.cjs`, `objetos/Espacos.cjs`, `objetos/Segredos.cjs`
-(campos e métodos previstos, stubs). Tabelas novas detalhamos depois,
-mudando aos poucos sem quebrar o código atual. Próximo detalhamento:
-ligar cada projeto Neon ao seu Deploy/Espacos/Conexao/Segredos e
-decidir as tabelas (provável uma por objeto, ligadas a projetos.id).
+(campos e métodos previstos, stubs).
+
+## Objetos completos (23/12/2026, VFP05 1.1.0)
+
+Renato cancelou o "aos poucos": desenvolvimento todo de uma vez.
+Uma tabela por objeto, ligada a `projetos.id` (FK cascade):
+`deploy`, `espacos`, `conexao`, `segredos` — criadas e populadas
+nos dois bancos vfp05 (site e cópia) do inventário: deploy 23,
+espacos 21, conexao 22, segredos 30 (só estrutura, nenhum valor;
+leitura nunca devolve valor, só configurada/não; tabela bloqueada
+na API genérica). Métodos reais nos `objetos/*.cjs` sobre base
+comum `objetos/_crud.cjs` (CRUD validado; Deploy conferir health e
+publicar delegado; Espacos conferir repo/pasta; Conexao testar e
+listar tabelas; Segredos criptografar AES-256-GCM, listar estados,
+aplicar nas plataformas por função injetada). Testes:
+`node test/teste-objetos.cjs`. No VFP05: paleta com 17 objetos,
+inspetor com lista de projeto, executar mostrando as linhas reais,
+rotas `/api/deploy|espacos|conexao|segredos` local e nuvem.
+
+## Publicado no GitHub (23/12/2026)
+
+- **Onde**: https://github.com/linkportal/Template-padrao/tree/main/framework-renato
+- **Commit**: `bbbf26ba6664b16ab0e88ff008d4b152564d88d9` (branch `main`,
+  sobre `95a0312`), 26 arquivos, só adição — nada do template foi
+  sobrescrito.
+- **Decisão**: dentro do Template-padrao, em subpasta
+  `framework-renato/`. Repo próprio separaria o versionamento, mas
+  o App do GitHub não cria repositório (403 na tentativa) e um repo
+  novo exigiria criação/seleção manual do Renato; o Template-padrao
+  já é o lugar comum dele, já está acessível, e projeto novo gerado
+  do template já nasce com o framework junto. A subpasta evita
+  colisão com `api/`, `docs/` e `framework/` que o template já tem.
+  Se um dia ele criar um repo próprio, a pasta se move inteira.
+- **Fora da publicação**: `INVENTARIO-PROJETOS.md` ficou só local
+  (tem IDs internos dos projetos Neon/Cloudflare). Nenhum `.env`,
+  segredo ou dado pessoal foi publicado; varredura feita antes.
+- **Testes antes do push**: `npm test` (teste.cjs +
+  teste-configurar.cjs) verde na pasta local e na cópia publicada.
+- Objetos `objetos/*.cjs` publicados como estavam no disco às
+  22:59 UTC de 23/12/2026 (frente VFP05 trabalhando em paralelo).
