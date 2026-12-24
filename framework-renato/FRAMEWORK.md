@@ -304,3 +304,59 @@ real, depois `--aposentar`:
 - Lote/mínimo de cartões: configurar em um upsert, Worker em uma
   publicação, GitHub em um push com todos os arquivos, framework no
   Template-padrao em um snapshot único.
+
+## Replicar lote + preencher configurar (24/12/2026)
+
+`ferramentas/replicar-e-preencher.cjs` (teste:
+`node test/teste-replicar.cjs`, mocks em memória): replica o lote
+dos projetos completados do banco do site para a cópia no projeto
+Neon vfp e preenche as configurar vazias dos 20 projetos pelo mesmo
+caminho do criar-projeto (gerar o gerável, copiar só o válido,
+cifrar AES-256-GCM, escrita em lote, idempotente, sem apagar, sem
+tocar Exemplos/testes do Renato). Na sessão privada de 24/12 de
+manhã a SQL direta foi negada pela política da sessão
+(`read_only_preparation`); a ferramenta ficou pronta para rodar na
+conversa principal. Detalhe e lista do que continua vazio (letra D)
+no INVENTARIO-PROJETOS.md.
+
+### Executado em 24/12/2026 (rodada direta, sem cartão)
+
+`node ferramentas/replicar-e-preencher.cjs` rodou de verdade:
+cópia vfp acertada antes do lote (colunas novas de `projetos` +
+índices + 20 nomes sem prefixo `Neon: `), replicação em lote
+(projetos 21 atualizadas; deploy 23; espacos 19+2; conexao 21+1;
+segredos 30 atualizadas + 96 inseridas), configurar dos 20
+preenchidas (A gerado onde faltava, B do próprio banco e B do vfp
+corrigido para o projeto vfp, C/E copiadas válidas da fonte motos,
+D inválido não copiado, F padrão; tudo cifrado), estados A–F
+sincronizados nas duas bases. Verificação por leitura: 21 projetos
+replicáveis idênticos fonte×cópia; segredos.configurada=102 nas
+duas bases. Continua vazio só o D) CLOUDFLARE_API_TOKEN em 18
+projetos e presente mas inválido em motos/vfp — token novo do
+Renato resolve. Nenhum valor exibido.
+
+### VFP05 1.6.0 — próximos objetos do Motos (24/12/2026)
+
+Trazidos como objetos completos (paleta, desenhar, inspetor,
+executar com dados reais, métodos em arquivo próprio):
+**GridEditavel** (DataTable: detalhe expansível, edição inline,
+seleção múltipla/excluir em lote), **DetalheRegistro**
+(DetailPanel), **Secao** (SectionShell), **ImportarCsv**
+(ImportCsvModal, separador automático e modelo corrigido) e
+**CartaoProduto** (ProductCard). Dogfooding no VFP05: detalhe do
+projeto com DetalheRegistro, blocos do Editar projeto como Secao,
+ImportarCsv na aba Banco. Melhoria do Grid pedida usando:
+barrinha de rolagem horizontal fixa embaixo do grid e cabeçalho
+fixo. Catálogo com 24 objetos. Detalhe em docs/OBJETOS-DO-MOTOS.md.
+
+### VFP05 1.6.1 — Grid fiel ao original do Motos (24/12/2026)
+
+Renato corrigiu: a barra fixa já existia no Motos e outras
+diferenças não estavam refletidas. Causa: port parcial/
+reimplementação em vez de cópia fiel. Método corrigido para todos
+os objetos trazidos: comportamento fiel ao original, adaptando só
+a ligação de dados. Grid refeito diferença a diferença contra o
+Grid.tsx + useFitHeight (moldura de altura exata, densidades,
+folha de edição, paginação completa, cartão automático com todas
+as linhas, colunas width/align/hideInCard/sticky/sortable,
+loading/vazio). Lista completa em docs/OBJETOS-DO-MOTOS.md.

@@ -6,6 +6,11 @@ const Deploy = require('../objetos/Deploy.cjs');
 const Espacos = require('../objetos/Espacos.cjs');
 const Conexao = require('../objetos/Conexao.cjs');
 const Segredos = require('../objetos/Segredos.cjs');
+const GridEditavel = require('../objetos/GridEditavel.cjs');
+const DetalheRegistro = require('../objetos/DetalheRegistro.cjs');
+const Secao = require('../objetos/Secao.cjs');
+const ImportarCsv = require('../objetos/ImportarCsv.cjs');
+const CartaoProduto = require('../objetos/CartaoProduto.cjs');
 
 function sqlFalso() {
   const tabelas = { projetos: [{ id: 1, nome: 'Teste' }], deploy: [],
@@ -129,6 +134,35 @@ function sqlFalso() {
   // excluir
   assert.strictEqual((await Deploy.metodos.excluir(sql, d.id)).ok, true);
   await assert.rejects(Deploy.metodos.excluir(sql, d.id), /não encontrado/);
+
+  // Objetos trazidos do Motos (1.6.0): métodos puros
+  const linhas = [{ id: 1, nome: 'Maria', cidade: 'Curitiba' },
+    { id: 2, nome: 'Ana', cidade: 'São Paulo' }];
+  assert.deepStrictEqual(
+    GridEditavel.metodos.ordenar(linhas, 'nome', 'asc').map((l) => l.id), [2, 1]);
+  assert.deepStrictEqual(GridEditavel.metodos.alternarSelecao(['1'], 2), ['1', '2']);
+  assert.deepStrictEqual(GridEditavel.metodos.alternarSelecao(['1', '2'], 1), ['2']);
+  assert.strictEqual(GridEditavel.metodos.aplicarEdicao(linhas, 1, 'cidade', 'Londrina')[0].cidade, 'Londrina');
+  assert.throws(() => GridEditavel.metodos.aplicarEdicao(linhas, 1, 'id', 9), /não é editável/);
+  assert.strictEqual(DetalheRegistro.metodos.resumo(
+    { nome: 'Kaiross', estado: 'ativo' }, { campoBadge: 'estado' }).badge, 'ativo');
+  assert.strictEqual(DetalheRegistro.metodos.grupos(linhas[0], ['id', 'nome', 'cidade'], 2).length, 2);
+  assert.strictEqual(Secao.metodos.alternarVisao('grade'), 'indicadores');
+  assert.deepStrictEqual(Secao.metodos.mostrar({ empilhado: true }), ['indicadores', 'grade']);
+  assert.strictEqual(Secao.metodos.indicadores(linhas).total, 2);
+  const csv = ImportarCsv.metodos.parseCsv('nome;cidade\nMaria;Curitiba\nAna;"São; Paulo"');
+  assert.strictEqual(csv.separador, ';');
+  assert.strictEqual(csv.linhas.length, 2);
+  assert.strictEqual(csv.linhas[1].cidade, 'São; Paulo');
+  assert.deepStrictEqual(ImportarCsv.metodos.faltando(csv.cabecalho, ['nome', 'email']), ['email']);
+  assert.ok(ImportarCsv.metodos.modeloCsv(['nome', 'cidade']).startsWith('nome;cidade'));
+  assert.strictEqual(ImportarCsv.metodos.numeroBr('R$ 1.234,56'), 1234.56);
+  assert.strictEqual(CartaoProduto.metodos.percentualDesconto(75, 100), 25);
+  assert.strictEqual(CartaoProduto.metodos.percentualDesconto(100, 90), 0);
+  const cartao = CartaoProduto.metodos.dados(
+    { id: 7, nome: 'Moto X', preco: 100, preco_antigo: 200, categoria: 'motos' });
+  assert.strictEqual(cartao.desconto, 50);
+  assert.ok(cartao.precoFormatado.includes('100'));
 
   console.log('TODOS OS TESTES DE OBJETOS PASSARAM');
 })().catch((e) => { console.error('FALHOU:', e.message); process.exit(1); });
