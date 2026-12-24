@@ -13,12 +13,13 @@ const def = {
     branch: { descricao: 'branch principal (main por padrão)' },
     pasta_local: { descricao: 'pasta na máquina do Renato, quando existe' },
     space: { descricao: 'Space do Muse do projeto, quando existe' },
+    pasta_backup: { descricao: 'pasta de backup do projeto (coluna backups do grid)' },
     observacao: { descricao: 'ex.: código só no GitHub, máquina local sem continuidade' },
   },
   validarExtra(valores, parcial) {
     if (!parcial && !valores.repositorio && !valores.pasta_local &&
-        !valores.space && !valores.observacao)
-      throw erro(400, 'Espacos precisa de pelo menos um: repositorio, pasta_local, space ou observacao.');
+        !valores.space && !valores.pasta_backup && !valores.observacao)
+      throw erro(400, 'Espacos precisa de pelo menos um: repositorio, pasta_local, space, pasta_backup ou observacao.');
   },
 };
 const crud = criarCrud(def);

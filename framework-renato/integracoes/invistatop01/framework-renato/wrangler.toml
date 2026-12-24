@@ -1,0 +1,8 @@
+# Worker da API de Configuracoes (padrao Renato).
+# Publicar:  npx wrangler deploy -c framework-renato/wrangler.toml
+# Secrets (uma vez): DATABASE_URL, ADMIN_TOKEN, CHAVE_INTERNA
+#   npx wrangler secret put DATABASE_URL -c framework-renato/wrangler.toml
+name = "invistatop01-api"
+main = "api/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]

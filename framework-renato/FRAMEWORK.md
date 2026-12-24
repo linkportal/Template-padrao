@@ -130,3 +130,126 @@ rotas `/api/deploy|espacos|conexao|segredos` local e nuvem.
   teste-configurar.cjs) verde na pasta local e na cópia publicada.
 - Objetos `objetos/*.cjs` publicados como estavam no disco às
   22:59 UTC de 23/12/2026 (frente VFP05 trabalhando em paralelo).
+
+## Integrações Logzz02 e InvistaTop01 (23/12/2026)
+
+Encaixe no padrão sem quebrar o que está no ar, espelhado em
+`integracoes/logzz02/` e `integracoes/invistatop01/` (fonte do que
+foi publicado; registro de sync ao lado de cada pasta):
+
+- Tabela `configurar` criada nos projetos Neon Logzz
+  (`sparkling-moon-91414118`, 12→13 tabelas públicas) e invista-top
+  (`nameless-smoke-76332046`, 6→7), 6 itens A–F só nomes, sem valores.
+- Pacote aditivo por repo: `admin-configuracoes.html` na raiz (tela
+  do framework aceitando `?api=` p/ apontar ao Worker, guardando o
+  endereço) + `framework-renato/` com cópias de `api/configurar.cjs`
+  e `api/neon.cjs`, `api/worker.js` gerado (neon+configurar
+  embutidos, shim de Buffer/base64 p/ rodar sem nodejs_compat —
+  roundtrip e AES-256-GCM testados sem Buffer global), `wrangler.toml`
+  e `README-PADRAO.md`. Logzz02 ganhou `api/servidor-local.cjs`
+  (porta 3402, testado); InvistaTop01 ganhou
+  `backend/routes/configurar.js` montada no Express existente.
+- Publicado no GitHub: `linkportal/logzz` commit `093d628f` (só
+  arquivos novos) e `linkportal/InvistaTop01` commit `f60f3a4d`
+  (arquivos novos + 1 linha no `backend/server.js`). Pages dos dois
+  republica sozinho no push; sites atuais intocados.
+- Cloudflare: nada publicado — tokens guardados inválidos. Workers
+  novos `logzz02-api`/`invistatop01-api` prontos p/ `wrangler deploy`
+  quando houver token válido; depois 3 secrets iniciais e A–F na
+  tela (passo a passo no README-PADRAO de cada repo). O Worker
+  estático `invistatop01` no ar não é substituído.
+
+## Teste das configurar (24/12/2026, autorizado pelo Renato)
+
+Valores só em memória; nenhum valor impresso/salvo. Resultado:
+
+| Projeto (configurar) | A ADMIN_TOKEN | B DATABASE_URL | C NEON_API_KEY | D CLOUDFLARE_API_TOKEN | E ACCOUNT_ID | F pasta |
+|---|---|---|---|---|---|---|
+| motos (dark-hall, neondb) | presente | conecta, projeto motos/neondb, 44 tabelas | funciona (20 projetos) | **401 Invalid API Token** | presente (não conferível sem token válido) | PASTA_BACKUP presente |
+| vfp (banco vfp05) | presente | conecta, mas aponta p/ banco vfp05 **antigo no projeto kaiross**, não p/ cópia no projeto vfp | funciona | **401 Invalid** | presente | nome é `Backups`, não `PASTA_BACKUP` |
+| kaiross (banco kaiross) | `configuracoes` **vazia** (0 linhas) — sem configurar própria preenchida | — | — | — | — | — |
+| kaiross (banco vfp05 antigo) | presente | idem vfp (antigo) | funciona | **401 Invalid** | presente | `Backups` |
+| Logzz (neondb) | vazio | vazio | vazio | vazio | vazio | vazio |
+| invista-top (neondb) | vazio | vazio | vazio | vazio | vazio | vazio |
+
+- A/C/D/E são cópias idênticas em motos, vfp e vfp05-antigo (mesmo
+  token Cloudflare inválido nos três). Nomes do motos já
+  padronizados pelo Renato (`DATABASE_URL`, `NEON_API_KEY` sem
+  espaço) — nada a renomear.
+- **Nenhum token Cloudflare válido → nenhum secret aplicado, nenhum
+  Worker publicado nesta rodada** (motos03-api 0.2.0 segue sem
+  DATABASE_URL; vfp05 1.1.0 saudável no banco antigo; kaiross01
+  0.7.0 bloqueado; logzz02-api/invistatop01-api inexistentes, 404).
+- Kaiross01 opção A não executável a partir da configurar do
+  kaiross: ela está vazia (sem DATABASE_URL/ADMIN_TOKEN/D/E).
+- Correções do Renato: criar token Cloudflare novo (Workers
+  Scripts: Edit) e salvar na letra D das configurar (motos, vfp e
+  kaiross quando preencher); corrigir B do vfp p/ connection string
+  do projeto vfp/banco vfp05; preencher configurar do kaiross
+  (A–F) e as de Logzz/invista-top (todas vazias). Com D válido, o
+  Aplicar grava os secrets e publica os Workers `-api`.
+
+## Configurar em todos os 20 projetos (24/12/2026)
+
+Tabela `configurar` criada onde faltava (16 projetos: kaiross,
+wix, site, skywork, crm, izing, whaticket, dolibarr, odoo, wacrm,
+deskcommcrm, realvest-clone, realvest, nexo-novo, nexo, motos
+antigo), com as 6 linhas A–F vazias. Já existia em motos, vfp,
+Logzz e invista-top. Verificado: 20/20 projetos com configurar e
+6 itens; nenhum dado existente tocado; `configuracoes` do kaiross
+mantida. Detalhe no INVENTARIO-PROJETOS.md.
+
+## Automação de projeto novo (24/12/2026)
+
+Pedido do Renato: ao iniciar um projeto novo, Muse já coleta as
+informações e cria os 4 objetos Deploy, Conexao, Espacos e Segredos
+automaticamente. Implementado em `ferramentas/criar-projeto.cjs`:
+
+```bash
+node ferramentas/criar-projeto.cjs "Meu Projeto" \
+  --repo linkportal/MeuProjeto --url https://meu-projeto.workers.dev
+node ferramentas/criar-projeto.cjs "Meu Projeto" --dry-run  # só plano + cartão
+```
+
+Um comando, idempotente (rodar de novo não duplica):
+
+1. **Neon**: um projeto Neon por projeto. Com `NEON_API_KEY` no
+   ambiente, reaproveita o existente (`--neon-projeto` nome/id ou
+   pelo nome) ou cria um novo pela API; sem a chave, usa
+   `--neon-projeto` como referência e deixa a criação como pendência
+   no cartão. A connection string devolvida pela API fica só em
+   memória — nunca impressa, gravada ou devolvida no resultado.
+2. **Tabela `configurar` A–F vazia** no banco do projeto quando há
+   conexão (API do Neon ou `DATABASE_URL` no ambiente), com
+   `on conflict do nothing`: valores existentes nunca são tocados.
+   Sem conexão, vira pendência (a tabela nasce na primeira gravação
+   do Admin).
+3. **VFP05** (`https://vfp05.linkportal.workers.dev`, `--vfp05-url`
+   muda, `--sem-vfp05` pula): registra o projeto em `projetos` e os
+   4 objetos ligados por `id_projeto` — Deploy (plataforma/url/
+   health), Conexao (projeto Neon/banco), Espacos (repo/pasta/
+   Space/pasta de backup) e Segredos (6 linhas A–F só nome + "onde
+   pegar", configurada=false, nenhum valor). O registro em
+   `projetos` já nasce com uma informação por coluna (VFP05 1.3.0:
+   nome limpo sem "Neon:", `banco_de_dados`, `deploy`, `espacos`,
+   `segredos` = resumo A–F sem valores, `backups` — `--backups`,
+   padrão `<pasta>/backups` — e `estado` ativo com url / vazio sem);
+   projeto antigo reaproveitado só tem coluna vazia preenchida e o
+   nome limpo, sem apagar edição manual. Payloads validados pelas
+   definições de `objetos/*.cjs`; existência conferida antes de
+   criar, por chave natural de cada objeto.
+4. **Pasta local** de `template-projeto/` (padrão `../<slug>`,
+   `--pasta` muda, `--sem-pasta` pula), serviço renomeado para
+   `<slug>-api`, requires apontando para a `api/` do framework;
+   pasta existente com conteúdo nunca é sobrescrita.
+5. **`CARTAO-PROJETO.md`** na pasta e impresso na tela: o que foi
+   criado, pendências e as chaves A–F com "Onde pegar" para o
+   Renato preencher no Admin, uma por vez. Sem nenhum valor de
+   chave.
+
+Testes: `node test/teste-criar-projeto.cjs` (Neon e VFP05 falsos em
+memória + SQL falso; dry-run sem rede/pasta, criação completa,
+segunda rodada sem duplicar, caminho sem `NEON_API_KEY`). Nenhum
+projeto real foi tocado na implementação — só leitura de health e
+das listas do VFP05 para confirmar o formato das rotas. Não
+publicado no GitHub nesta rodada (coordenador publica).

@@ -44,3 +44,20 @@
   Peças: `api/configurar.cjs`, `web/admin-configuracoes.html`,
   modelo pronto em `template-projeto/`. Primeira vez sem token =
   modo inicial; depois que o ADMIN_TOKEN é salvo, a tela trava.
+- **Projeto novo em um comando (24/12/2026)**: ao iniciar um projeto,
+  Muse roda `node ferramentas/criar-projeto.cjs "Nome" [--repo
+  dono/repo] [--url https://...] [--neon-projeto nome] [--pasta
+  caminho]` (antes, `--dry-run` para conferir o plano e o cartão).
+  A automação coleta/cria sozinha: o projeto Neon daquele projeto
+  (existente ou novo via API, com `NEON_API_KEY` no ambiente; sem
+  ela, pendência no cartão), a tabela `configurar` A–F vazia, o
+  registro no VFP05 já com uma informação por coluna em `projetos`
+  (nome limpo, banco_de_dados, deploy, espacos, segredos = resumo
+  A–F sem valores, backups, estado) e os 4 objetos **Deploy,
+  Conexao, Espacos e Segredos** ligados por `id_projeto` (Segredos
+  só nome e "onde
+  pegar", nenhum valor), a pasta local do `template-projeto/` e o
+  `CARTAO-PROJETO.md` com as chaves A–F para o Renato preencher no
+  Admin, uma por vez. Idempotente: rodar de novo não duplica nem
+  sobrescreve pasta/valores existentes; nenhum valor de chave é
+  impresso ou gravado no cartão.

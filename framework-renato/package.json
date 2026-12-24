@@ -3,7 +3,8 @@
   "name": "framework-renato",
   "private": true,
   "scripts": {
-    "test": "node test/teste.cjs && node test/teste-configurar.cjs && node test/teste-objetos.cjs"
+    "test": "node test/teste.cjs && node test/teste-configurar.cjs && node test/teste-objetos.cjs && node test/teste-criar-projeto.cjs",
+    "criar-projeto": "node ferramentas/criar-projeto.cjs"
   },
   "version": "0.1.0"
 }
