@@ -196,3 +196,39 @@ Pedido do Renato, padrão para **todos os projetos**:
 
 Primeiros projetos no padrão: Dinka01 1.2.0, Dinka02 0.7.0 e
 Logzz02 0.3.0 (27/12/2026). Testes: `test/teste-acesso.cjs`.
+
+## Backup padrão (27/12/2026, padrão Motos03)
+
+Todo projeto nasce com backup completo do banco + código, tela Admin →
+Backup, pelo módulo reutilizável `api/backup.cjs` (`criarBackup`),
+copiado idêntico para o `api/` do projeto como os demais módulos:
+
+- **Exportar**: todas as tabelas de dados do Neon do projeto, menos
+  `configurar`/`configuracoes`/`segredos` (chaves A–F nunca vão no
+  arquivo; recadastrar em Admin → Configurações) e menos credenciais
+  (tabela `sessoes` fora; colunas senha/hash/token/secret fora,
+  inclusive dentro de JSONB). Arquivo JSON com `contagens`,
+  `total_tabelas`, `total_registros` e `tabelas`.
+- **Restaurar**: upsert pela chave primária (id), pais FK antes dos
+  filhos, **nunca apaga**; lote que falha tenta linha a linha e relata;
+  sequência de identidade reajustada; usuário restaurado entra sem
+  senha (marcador inválido) e redefine a senha; credencial de quem já
+  existe não é tocada. Aceita também o formato `tables` do Motos03 e
+  backup antigo com tabelas na raiz.
+- **Diagnose**: só contagens por tabela, sem dado pessoal.
+- **Aviso de 7 dias**: último export registrado (`backup_last_export`
+  em `preferencias`/`settings`, ou auditoria); tela avisa vencido a
+  partir de 7 dias ou quando nunca foi feito.
+- **Código**: botão "Baixar código (.zip)" aponta para o zip do repo
+  GitHub do projeto (`codigo: {repo, branch}` no `criarBackup`).
+- **Rotas Admin**: `GET <base>/export`, `POST <base>/import`,
+  `GET <base>/diagnose`, `GET <base>/estado` (base típica
+  `/api/<projeto>/backup`). Acesso direto de desenvolvimento vale;
+  produção ligada exige token/login de verdade.
+- **Pacote guardado**: backup completo vai para a máquina do Renato,
+  pasta da letra F (`PASTA_BACKUP`), em
+  `_Bak/backup-completo-AAAA-MM-DD/` com BD JSON, zip do código,
+  `COMO-RESTAURAR.md` e `MANIFESTO.md` com SHA-256; cópia com dados
+  pessoais não fica na VM depois de conferir no PC.
+- Testes: `test/teste-backup.cjs`. Primeiro projeto além do Motos03:
+  Dinka02 0.9.0 (27/12/2026).

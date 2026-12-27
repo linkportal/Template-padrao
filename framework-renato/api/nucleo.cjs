@@ -90,7 +90,11 @@ function criarApi(config) {
     const extras = {};
     for (const [k, v] of Object.entries(dados || {})) {
       if (k === 'dados' && v && typeof v === 'object') Object.assign(extras, v);
-      else if (cols.has(k)) conhecidos[k] = v;
+      else if (cols.has(k))
+        // Coluna jsonb (ex.: canal_ids) recebe objeto/lista como JSON;
+        // sem isto o Neon devolve "invalid input syntax for type json".
+        conhecidos[k] = v !== null && typeof v === 'object'
+          ? JSON.stringify(v) : v;
       else extras[k] = v;
     }
     if (Object.keys(extras).length && cols.has('dados')) conhecidos.dados = JSON.stringify(extras);
