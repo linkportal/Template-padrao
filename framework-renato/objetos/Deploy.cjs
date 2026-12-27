@@ -10,7 +10,8 @@ const { criarCrud, erro } = require('./_crud.cjs');
 const def = {
   nome: 'Deploy', tipo: 'estrutura', tabela: 'deploy',
   campos: {
-    plataforma: { obrigatorio: true, descricao: 'cloudflare-worker | cloudflare-pages | github-pages | docker-local | nenhum | outro' },
+    plataforma: { obrigatorio: true, descricao: 'local | cloudflare | github (opções de publicar; local = máquina do Renato com porta/start.bat/PM2)' },
+    porta: { descricao: 'porta local (só plataforma local, ex.: 3130)' },
     url: { formato: /^https?:\/\/[^\s]+$/, formatoErro: 'url precisa ser um endereço http(s) válido.', descricao: 'endereço público do site no ar' },
     versao_publicada: { descricao: 'versão que está no ar' },
     health_url: { formato: /^https?:\/\/[^\s]+$/, formatoErro: 'health_url precisa ser um endereço http(s) válido.', descricao: 'endereço de conferência (/api/health, /api/versao)' },
@@ -18,7 +19,7 @@ const def = {
     status: { descricao: 'ativo | no-ar | sem-resposta | erro-http-N | vazio' },
     observacao: { descricao: 'nota livre' },
   },
-  colunasLeitura: 'id, id_projeto, plataforma, url, versao_publicada, health_url, comando_publicar, status, observacao, publicado_em, criado_em, atualizado_em',
+  colunasLeitura: 'id, id_projeto, plataforma, url, versao_publicada, health_url, comando_publicar, status, observacao, porta, publicado_em, criado_em, atualizado_em',
 };
 const crud = criarCrud(def);
 
@@ -52,6 +53,27 @@ const Deploy = {
       const atualizado = await crud.atualizar(sql, id,
         { status, versao_publicada: versao });
       return { ...atualizado, conferido: alvo, detalhe };
+    },
+    // Publicar local (absorvido do VFP04): porta + start.bat +
+    // iniciar-pm2.bat + ecosystem.config.js + watchdog /api/health.
+    gerarLocal(projeto, deploy) {
+      const d = deploy || {};
+      const porta = Number(d.porta) || 3100 + (Number(projeto.id) || 0);
+      const nome = String(projeto.nome || 'projeto').toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'projeto';
+      return { plataforma: 'local', porta, url: 'http://localhost:' + porta,
+        health_url: 'http://localhost:' + porta + '/api/health',
+        arquivos: {
+          'start.bat': '@echo off\r\ncd /d %~dp0\r\nset PORT=' + porta + '\r\nnode server.js\r\n',
+          'iniciar-pm2.bat': '@echo off\r\ncd /d %~dp0\r\npm2 start ecosystem.config.js\r\npm2 save\r\n',
+          'ecosystem.config.js': 'module.exports = { apps: [{ name: ' + JSON.stringify(nome) +
+            ', script: "server.js", autorestart: true, env: { PORT: ' + porta + ' } }] };\n',
+          'watchdog.js': '// confere /api/health a cada 30s; caiu, reinicia pelo PM2\n' +
+            'const { exec } = require("child_process");\nsetInterval(async () => { try { ' +
+            'const r = await fetch("http://localhost:' + porta + '/api/health"); if (!r.ok) throw 0; } ' +
+            'catch { exec("pm2 restart ' + nome + '"); } }, 30000);\n',
+        } };
     },
     // Publicar usa o segredo da plataforma por dentro do projeto:
     // o projeto injeta publicarFn(deploy) (ex.: montarWorker + PUT na

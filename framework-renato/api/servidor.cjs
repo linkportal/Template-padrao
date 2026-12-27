@@ -65,6 +65,7 @@ function montarWorker(config) {
     embutir('neon.cjs', { nome: '__neon', valor: '{ sqlNeon }' }) +
     embutir('configurar.cjs',
       { nome: '__configurar', valor: '{ criarConfigurar, lojaSql }' }) +
+    embutir('acesso.cjs', { nome: '__acesso', valor: '{ criarAcesso }' }) +
     embutir('nucleo.cjs', { nome: '__nucleo', valor: '{ criarApi }' }) +
     embutir('generica.cjs',
       { nome: '__generica', valor: '{ criarApiGenerica, criarManipuladorSite }' }) +
@@ -74,7 +75,8 @@ function montarWorker(config) {
     'const __tratar = __generica.criarManipuladorSite(__config, {' +
     ' criarApi: __nucleo.criarApi,' +
     ' criarConfigurar: __configurar.criarConfigurar,' +
-    ' lojaSql: __configurar.lojaSql, sqlNeon: __neon.sqlNeon });\n' +
+    ' lojaSql: __configurar.lojaSql, sqlNeon: __neon.sqlNeon,' +
+    ' criarAcesso: __acesso.criarAcesso });\n' +
     'export default { fetch: (req, env) => __tratar(req, env) };\n';
 }
 

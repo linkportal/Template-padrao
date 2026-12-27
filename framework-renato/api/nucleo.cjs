@@ -34,7 +34,7 @@ function criarApi(config) {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token, X-Acesso-Desenvolvimento',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       },
     });
@@ -56,6 +56,16 @@ function criarApi(config) {
     const cab = req.headers.get('x-admin-token') ||
       (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     return cab !== '' && cab === env.ADMIN_TOKEN;
+  }
+
+  // Acesso direto de desenvolvimento (api/acesso.cjs): em modo
+  // desenvolvimento o passe vale como Admin para dados; em produção
+  // não vale nada. Salvar chave/aplicar/interruptor nunca aceitam o
+  // passe — isso é do configurar.cjs/acesso.cjs, que só olham token.
+  async function ehDesenvolvimento(req, env) {
+    return config.acesso
+      ? config.acesso.ehDesenvolvimento(req, env).catch(() => false)
+      : false;
   }
 
   function exigirAdmin(req, env) {
@@ -201,7 +211,7 @@ function criarApi(config) {
       const corpo = req.method === 'GET' ? {} : await req.json().catch(() => ({}));
 
       if (req.method === 'GET' || corpo.acao === 'select') {
-        const admin = ehAdmin(req, env);
+        const admin = ehAdmin(req, env) || await ehDesenvolvimento(req, env);
         if (!PUBLICAS.has(tabela) && !admin) {
           throw Object.assign(new Error('Leitura desta tabela exige token Admin'), { status: 401 });
         }
@@ -219,7 +229,8 @@ function criarApi(config) {
         return json(200, corpo.maybeSingle ? (rows[0] || null) : rows);
       }
 
-      exigirAdmin(req, env);
+      if (!ehAdmin(req, env) && !(await ehDesenvolvimento(req, env)))
+        exigirAdmin(req, env); // lança 401/503 com a mensagem padrão
       if (corpo.acao === 'insert') return json(200, await inserir(env, tabela, corpo.dados));
       if (corpo.acao === 'update') return json(200, await atualizar(env, tabela, corpo.dados, corpo.match));
       if (corpo.acao === 'delete') return json(200, await excluir(env, tabela, corpo.match));

@@ -160,3 +160,39 @@ tela nem Worker `-api` separado: o Worker `nomeNN` serve o site e
   `Produtos.listar` (público) e `Vendas.resumo` (Admin);
   `logzz02-api` absorvido (só redireciona para `logzz02`, ver
   README do Logzz02). Testes: `test/teste-api-generica.cjs`.
+
+## Olhinho, acesso direto e interruptor de produção (27/12/2026)
+
+Pedido do Renato, padrão para **todos os projetos**:
+
+1. **Olhinho em todo campo de senha** (login, token Admin, chave
+   A–F, credencial): botão de olho ao lado mostra/oculta o que foi
+   digitado/colado na caixa. Componente reutilizável
+   `web/olhinho.js` (liga sozinho, inclusive campo criado depois
+   por JavaScript). Valor já salvo nunca volta do servidor, então
+   o olhinho nunca mostra chave guardada — só o que a pessoa
+   acabou de digitar.
+2. **Acesso direto durante o desenvolvimento**: inicialmente sempre
+   um botão "Acesso direto (desenvolvimento)" na entrada/Admin,
+   sem senha. Emite passe assinado de 12h (`api/acesso.cjs`,
+   `POST /api/acesso-direto`, cabeçalho `X-Acesso-Desenvolvimento`
+   ou cookie) que trabalha como Admin nos dados/objetos/telas.
+3. **Interruptor "Desenvolvimento acabou / produção"** na parte
+   Admin: o Renato liga quando for vender/produção. Aí o acesso
+   direto some na hora (passe antigo para de valer) e senha/token
+   é exigida. Estado persistido na `configurar` do projeto
+   (`MODO_PRODUCAO`, padrão desligado = desenvolvimento; não é
+   segredo, fora do catálogo A–F, nenhum valor exposto).
+   `GET /api/modo` é público (só o modo); `POST /api/modo` só com
+   Admin de verdade — token Admin (letra A) ou login de
+   administrador com senha. Sessão de desenvolvimento **não** liga
+   nem desliga o interruptor; voltar a desenvolvimento também só
+   pelo Admin.
+4. **Segredo não enfraquece**: mesmo em desenvolvimento, salvar
+   chave A–F, "Aplicar nas plataformas", redefinir senha,
+   gerenciar usuários e o interruptor exigem token/senha real.
+   Escrita Admin comum segue o estado: em desenvolvimento o passe
+   escreve; em produção só token/login.
+
+Primeiros projetos no padrão: Dinka01 1.2.0, Dinka02 0.7.0 e
+Logzz02 0.3.0 (27/12/2026). Testes: `test/teste-acesso.cjs`.

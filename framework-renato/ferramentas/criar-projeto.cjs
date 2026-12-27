@@ -644,6 +644,8 @@ async function passoConfigurar(plano, neon, ctx) {
 // Espaço de código: pasta do template (framework embutido) + repo.
 // ------------------------------------------------------------------
 const VENDOR = [
+  ['generica.cjs', 'generica.cjs'],
+  ['acesso.cjs', 'acesso.cjs'],
   ['nucleo.cjs', 'nucleo.cjs'],
   ['configurar.cjs', 'configurar.cjs'],
   ['neon.cjs', 'neon.cjs'],
@@ -690,7 +692,8 @@ function arquivosDoRepo(plano, ctx) {
       arquivos.push({ caminho: relativo.split(path.sep).join('/'),
         conteudo: fsImpl.readFileSync(caminho, 'utf8') });
   };
-  ['README.md', '.gitignore', 'api/servidor.cjs', 'api/nucleo.cjs',
+  ['README.md', '.gitignore', 'api/servidor.cjs', 'api/generica.cjs',
+   'api/acesso.cjs', 'api/nucleo.cjs',
    'api/configurar.cjs', 'api/neon.cjs', 'api/servidor-framework.cjs',
    'public/index.html', 'public/admin.html'].forEach(incluir);
   return arquivos;

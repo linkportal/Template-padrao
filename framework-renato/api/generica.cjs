@@ -34,6 +34,11 @@
 //                                       sem token; ver configurar.cjs)
 //   POST /api/configurar[/aplicar]   -> salvar/aplicar: token Admin
 //   GET  /api/objetos                -> registro: objetos e métodos
+//   GET  /api/modo                  -> { producao, desenvolvimento,
+//                                       acessoDireto } (público)
+//   POST /api/acesso-direto         -> passe sem senha, só em
+//                                       desenvolvimento (acesso.cjs)
+//   POST /api/modo {producao}       -> interruptor, só token Admin
 //   GET|POST /api/objeto/:nome/:metodo
 //        -> chama o método do objeto; corpo JSON (ou query no GET) são
 //           os argumentos; método `publico:true` abre, o resto exige
@@ -54,6 +59,7 @@ function dependenciasPadrao() {
     criarConfigurar: require('./configurar.cjs').criarConfigurar,
     lojaSql: require('./configurar.cjs').lojaSql,
     sqlNeon: require('./neon.cjs').sqlNeon,
+    criarAcesso: require('./acesso.cjs').criarAcesso,
   }; } catch { return {}; } // Worker embutido: deps vêm de fora
 }
 
@@ -63,13 +69,20 @@ function criarApiGenerica(config, deps) {
     throw new Error('api/generica.cjs: dependências do framework não ' +
       'carregadas (nucleo/configurar/neon) — no Worker passe deps');
   const sql = config.sqlImpl || d.sqlNeon;
-  const nucleo = d.criarApi(Object.assign({}, config, { sqlImpl: sql }));
+  const loja = config.lojaConfigurar || d.lojaSql(sql);
   const configurar = d.criarConfigurar({
-    loja: config.lojaConfigurar || d.lojaSql(sql),
+    loja,
     workerNome: config.workerNome || config.servico,
     catalogo: config.catalogo,
     fetchImpl: config.fetchImpl,
   });
+  // Acesso direto de desenvolvimento + interruptor de produção
+  // (padrão 27/12/2026, api/acesso.cjs). Sem criarAcesso nas deps
+  // (Worker antigo), a API segue só com token, sem quebrar.
+  const acesso = d.criarAcesso
+    ? d.criarAcesso({ loja, configurar }) : null;
+  const nucleo = d.criarApi(Object.assign({}, config,
+    { sqlImpl: sql, acesso }));
 
   // Registro de objetos: nome -> { metodo -> função | {publico, executar} }
   const NOMES = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -95,7 +108,7 @@ function criarApiGenerica(config, deps) {
       status,
       headers: { 'Content-Type': 'application/json; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token, X-Acesso-Desenvolvimento',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS' },
     });
   }
@@ -118,11 +131,14 @@ function criarApiGenerica(config, deps) {
     const def = metodos.get(metodo);
     if (!def) throw erro(404, 'Método não encontrado: ' + nome + '.' + metodo +
       '. Métodos: ' + [...metodos.keys()].join(', '));
-    const acesso = await configurar.estadoAcesso(req, env)
+    const acessoCfg = await configurar.estadoAcesso(req, env)
       .catch(() => ({ modo: 'estado', tokenExiste: true, tokenValido: false }));
-    const admin = acesso.tokenValido;
+    const desenvolvimento = !acessoCfg.tokenValido && acesso
+      ? await acesso.ehDesenvolvimento(req, env).catch(() => false)
+      : false;
+    const admin = acessoCfg.tokenValido || desenvolvimento;
     if (!def.publico && !admin) {
-      if (!acesso.tokenExiste)
+      if (!acessoCfg.tokenExiste)
         throw erro(503, nome + '.' + metodo + ' exige token Admin, mas ' +
           'nenhum ADMIN_TOKEN foi configurado ainda (letra A)');
       throw erro(401, 'Token Admin ausente ou inválido para ' +
@@ -138,7 +154,7 @@ function criarApiGenerica(config, deps) {
         : {};
     }
     const resultado = await def.executar({
-      env, req, args, admin,
+      env, req, args, admin, desenvolvimento,
       sql: (query, params) => sql(env, query, params || []),
     });
     if (resultado instanceof Response) return resultado;
@@ -151,6 +167,10 @@ function criarApiGenerica(config, deps) {
     try {
       if (req.method === 'OPTIONS' && caminho.startsWith('/api/'))
         return json(204, {});
+      if (acesso) {
+        const rModo = await acesso.tratar(req, env);
+        if (rModo) return rModo;
+      }
       const rCfg = await configurar.tratar(req, env);
       if (rCfg) return rCfg;
       if (caminho === '/api/objetos' && req.method === 'GET')
@@ -172,7 +192,7 @@ function criarApiGenerica(config, deps) {
     }
   }
 
-  return { tratar, registro, configurar, nucleo };
+  return { tratar, registro, configurar, nucleo, acesso };
 }
 
 // Site + API no mesmo endereço (padrão nomeNN, sem Worker -api separado):

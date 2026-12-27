@@ -120,3 +120,54 @@ Diferença a diferença (original → como estava → agora):
     centrados → texto numa linha → agora igual.
 11. **Estilos**: listrado/bordas/índice ligáveis, hover na linha,
     índice tabular centrado → fixos → agora atributos fiéis.
+
+## Inventário fechado — todos os objetos do Motos (1.7.0, 24/12/2026)
+
+Componentes compartilhados do Motos03: 22 em `src/components/`
+(base 2 + feature 17 + connections 3) + ProductCard em
+`src/pages/products/components/`. Todos trazidos:
+
+- Já estavam: Grid, GridEditavel (DataTable), DetalheRegistro
+  (DetailPanel), Secao (SectionShell), ImportarCsv, CartaoProduto.
+- Trazidos na 1.7.0: DialogoConfirmacao (ConfirmDialog),
+  DescricaoFormatada (RichDescription), ProtecaoAdmin (AdminGuard),
+  ProtecaoLogin (AuthGuard), FaixaEscopoCanal (ChannelScopeBar),
+  SeloDepartamento (PlatformBadge), FiltroDepartamento
+  (PlatformFilter), ColunaReferencia (RefColumn), MidiaCapaLoja
+  (StoreHeroMedia), PainelFalhasSincronizacao (SyncFailuresPanel),
+  MolduraAdmin (AdminLayout), BarraNavegacao (Navbar), RodapeLoja
+  (Footer), FormularioPedidoCompra (PurchaseOrderFormSection),
+  HistoricoCodigo (CodeHistoryModal), FormularioConexaoCanal
+  (ConnectionFormModal), CelulaTransferencia (TransferCell).
+
+Catálogo VFP05: 41 objetos. Padrão do Renato garantido: **o objeto
+faz a chamada da API** (`ObjetoApi.doObjeto(nome).listar/salvar` no
+VFP05; `api.listar/salvar` no arquivo de métodos de cada objeto no
+framework) — a tela só coloca o objeto. E o **grid de objetos**:
+aba Objetos renderizada pelo próprio objeto Grid, clicar na linha
+abre o editor de prompt/atributos abaixo.
+
+## Plano do clone Motos OO (registrado, não começado)
+
+Projeto novo separado no VFP05 (ex.: "Motos OO"), nascendo com tela
+inicial e os 5 objetos; versão código puro (Motos03/e-motos.net.br)
+intocada. Dados: Neon projeto motos (backup importado). Telas do
+site atual (61 rotas) mapeadas para objetos:
+
+- Vitrine: `/` BarraNavegacao+MidiaCapaLoja+CartaoProduto+RodapeLoja;
+  `/produtos` FiltroDepartamento+CartaoProduto+DescricaoFormatada;
+  `/produto/:id` DetalheRegistro+DescricaoFormatada;
+  `/carrinho`,`/checkout`,`/meus-pedidos` Grid+DetalheRegistro;
+  `/auth` ProtecaoLogin.
+- Admin (ProtecaoAdmin+MolduraAdmin): dashboard Secao; pedidos/
+  produtos/categorias/clientes/cupons GridEditavel+ColunaReferencia+
+  SeloDepartamento+ImportarCsv; canais/conexões
+  FormularioConexaoCanal+CelulaTransferencia+FaixaEscopoCanal+
+  PainelFalhasSincronizacao+HistoricoCodigo; compras
+  FormularioPedidoCompra; financeiro/crm/marketing Grid+Secao+
+  DetalheRegistro; banco GridEditavel+ImportarCsv; backup/deploy/
+  configuracoes objetos Backup/Deploy/Segredos/Conexao.
+
+## Admin do clone Motos OO (VFP05 1.10.4, 2026-12-24)
+Telas Admin só com objetos no projeto Motos OO: Admin (MolduraAdmin menu por grupos navegando entre telas + Secao indicadores), Admin Produtos/Categorias (GridEditavel gravando pela motos03-api manage-products: edição inline, novo, excluir em lote, variantes/SKUs preservados na edição), Admin Canais (FaixaEscopoCanal com contadores reais, Grid channel_sites, FormularioConexaoCanal, CelulaTransferencia enviar/receber), Admin Compras (Grid purchase_orders + FormularioPedidoCompra), Admin Pedidos e Contatos (Grid order_headers/contacts), Admin Configurações (Segredos modo A-F, uma chave por vez).
+Objeto chama a API externa pelo servidor (`POST /api/objeto-externo`): token A) do projeto lido da configurar dele, valor nunca na tela; Worker a Worker por service binding (workers.dev direto dá erro 1042). Publicação do vfp05 precisa manter o binding `API_EXTERNA_MOTOS03` -> `motos03-api` no metadata, além de keep_bindings secret/plain.
