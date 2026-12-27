@@ -131,9 +131,22 @@ function criarApiGenerica(config, deps) {
     const def = metodos.get(metodo);
     if (!def) throw erro(404, 'Método não encontrado: ' + nome + '.' + metodo +
       '. Métodos: ' + [...metodos.keys()].join(', '));
-    const acessoCfg = await configurar.estadoAcesso(req, env)
-      .catch(() => ({ modo: 'estado', tokenExiste: true, tokenValido: false }));
-    const desenvolvimento = !acessoCfg.tokenValido && acesso
+    // Método público sem nenhuma credencial não precisa consultar a
+    // configurar no banco: admin é falso e a resposta não depende do
+    // estado do acesso (evita travar método público se o banco cair).
+    const temCredencial = Boolean(
+      req.headers.get('x-admin-token') ||
+      req.headers.get('authorization') ||
+      req.headers.get('x-acesso-desenvolvimento') ||
+      /(?:^|;\s*)acesso_desenvolvimento=/.test(
+        req.headers.get('cookie') || ''));
+    const acessoCfg = def.publico && !temCredencial
+      ? { modo: 'estado', tokenExiste: true, tokenValido: false }
+      : await configurar.estadoAcesso(req, env)
+        .catch(() => ({ modo: 'estado', tokenExiste: true,
+          tokenValido: false }));
+    const desenvolvimento = !acessoCfg.tokenValido && acesso &&
+        temCredencial
       ? await acesso.ehDesenvolvimento(req, env).catch(() => false)
       : false;
     const admin = acessoCfg.tokenValido || desenvolvimento;
