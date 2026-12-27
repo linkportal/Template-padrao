@@ -79,3 +79,84 @@
   configurar A–F = um upsert em lote; framework no Template-padrao =
   um snapshot único. Agrupar tudo antes de pedir aprovação: o Renato
   não recebe cartão repetido para pedaços da mesma entrega.
+
+
+## Publicar: local, Cloudflare ou GitHub (absorvido do VFP04, 2026-12-24)
+
+Todo projeto tem três opções de publicação lado a lado no objeto Deploy:
+
+- **local** — na máquina do Renato: porta própria, `start.bat`,
+  `iniciar-pm2.bat`, `ecosystem.config.js` (PM2, autorestart, `pm2 save`
+  para o logon) e watchdog conferindo `/api/health` a cada 30s.
+  Gerado por `Deploy.gerarLocal` / rota `GET /api/projetos/:id/publicar-opcoes`.
+- **cloudflare** — Worker/Pages, segredos aplicados internamente.
+- **github** — repositório registrado em Espaços.
+
+Mesma base Neon e mesmo código nos três; muda só onde roda.
+
+## Prompt original, sem sessões (absorvido do VFP04)
+
+Não guardar sessões de cada projeto. Guardar só o **prompt original**
+(`projetos.prompt_original`), atualizado a cada revisão
+(`prompt_revisao` sobe a cada mudança). Tela guarda `prompt_tela`;
+objeto guarda `prompt_objeto`.
+
+## Nomes com número da versão (27/12/2026)
+
+Pedido do Renato: manter a versão anterior funcionando enquanto a
+nova é estudada e absorve a tecnologia da anterior. Por isso o
+número da versão faz parte do nome em tudo:
+
+- **Código (GitHub)**: repo ou pasta `nomeNN` (dinka01, dinka02,
+  logzz01, logzz02, kaiross01, motos03, vfp05).
+- **Banco (Neon)**: um projeto Neon por versão, nome `nomeNN`,
+  banco `nomeNN`, com sua própria `configurar` A–F.
+- **Hospedagem (Cloudflare)**: Worker `nomeNN` servindo site+API
+  no mesmo endereço (`nomeNN.linkportal.workers.dev`, rotas
+  `/api/*` para a API). Sem sufixo `-api`: ele existia porque o
+  site ficava em outro lugar (GitHub Pages/Wix) e o Worker era só
+  a API; com site+API juntos o sufixo só confunde e parece site
+  fora do ar (raiz respondendo JSON).
+- **Compatibilidade**: Worker antigo `nomeNN-api` não é apagado nem
+  renomeado de repente; ele continua respondendo (ou redireciona
+  para `nomeNN`) até nenhum link depender dele. Renomear quebrando
+  link salvo é proibido.
+- Versão nova nasce ao lado da anterior (pasta, banco e Worker
+  próprios); a anterior só sai do ar por ordem expressa, depois de
+  a nova absorver o que ela tinha.
+
+## API genérica reutilizável (27/12/2026)
+
+Todo projeto usa a mesma API do framework (`api/generica.cjs`,
+`criarApiGenerica(config)`; site+API juntos com
+`criarManipuladorSite(config)`; Worker gerado por
+`api/servidor.cjs` `montarWorker(config)`). Nada de rota solta por
+tela nem Worker `-api` separado: o Worker `nomeNN` serve o site e
+`/api/*` no mesmo endereço, direto no Neon daquele projeto.
+
+- `GET /api/health` e `GET /api/versao` — `{servico, versao, ...}`.
+- `GET|POST /api/dados/:tabela` — leitura pública só das tabelas em
+  `publicas`; escrita só com token Admin; `configurar`/`configuracoes`
+  sempre 403; campos desconhecidos caem em `dados` JSONB.
+- `GET /api/configurar` — **só estado A–F** (configurada/não), sem
+  valor, e por isso abre **sem token** (modo `estado`): a tela mostra
+  o que já está salvo na `configurar` em vez de pedir tudo de novo.
+  `POST /api/configurar` (salvar uma por vez) e
+  `POST /api/configurar/aplicar` exigem o token Admin (letra A),
+  salvo o modo inicial, quando ainda não existe token.
+- **Objetos com métodos próprios** (Visual FoxPro/dBASE): o projeto
+  registra `objetos: { Nome: { metodo: fn | {publico, descricao,
+  executar} } }` e cada método é chamado por
+  `GET|POST /api/objeto/:nome/:metodo` (corpo JSON ou query =
+  argumentos; resposta `{ok, objeto, metodo, resultado}`).
+  `GET /api/objetos` lista o registro. Método sem `publico:true`
+  exige token Admin. O método recebe `{env, req, args, admin,
+  sql(query, params)}` — é ele quem fala com o banco, sem a tela
+  montar SQL nem rota nova. No Worker gerado os objetos entram como
+  código em `config.objetosCodigo` (função não vai em JSON);
+  localmente vale `config.objetos`.
+- Primeiro projeto migrado: **Logzz02 0.2.0** (27/12/2026) —
+  Worker `logzz02` com site+API direta no Neon Logzz, objetos
+  `Produtos.listar` (público) e `Vendas.resumo` (Admin);
+  `logzz02-api` absorvido (só redireciona para `logzz02`, ver
+  README do Logzz02). Testes: `test/teste-api-generica.cjs`.

@@ -15,7 +15,9 @@ a{color:#0b57d0}
 <p>Cole cada chave na sua caixa e clique no Salvar dela, uma por vez.
 O valor fica guardado na tabela <b>Configurar</b> do banco deste projeto e
 <b>nunca aparece de volta na tela</b> — aqui só mostra “configurada” ou “não configurada”.</p>
-<p><label>Token do Admin (para abrir esta tela depois da primeira vez):
+<p>O estado abaixo já vem do banco: chave <b>“Configurada ✓”</b> não
+precisa ser colada de novo — cole só se for trocar o valor.</p>
+<p><label>Token do Admin (só para salvar ou aplicar; ver o estado não precisa):
 <input id="token" type="password" autocomplete="off"></label>
 <button onclick="carregar()">Abrir</button></p>
 <div id="msg"></div><div id="lista"></div>
@@ -37,6 +39,8 @@ async function carregar() {
   const r = await fetch(api, { headers: cab() });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return mostrar('Erro: ' + (d.erro || r.status), false);
+  if (d.exigeTokenParaSalvar) mostrar('Estado carregado do banco. ' +
+    'Para salvar ou aplicar, cole o Token do Admin (letra A) acima.', false);
   document.getElementById('lista').innerHTML = d.chaves.map((c) => `
     <div class="cartao">
       <h3>${c.letra}) ${c.nome}</h3>
@@ -44,7 +48,7 @@ async function carregar() {
       <p class="estado ${c.configurada ? 'ok' : 'falta'}">${c.configurada ? 'Configurada ✓' : 'Não configurada'}</p>
       <p><b>Onde pegar:</b> ${c.ondePegar} ${c.link ? `<a href="${c.link}" target="_blank" rel="noopener">abrir</a>` : ''}</p>
       <input id="campo-${c.nome}" type="${c.segredo ? 'password' : 'text'}" autocomplete="off"
-             placeholder="Cole aqui o valor de ${c.nome}">
+             placeholder="${c.configurada ? 'Já configurada — cole só se for trocar' : 'Cole aqui o valor de ' + c.nome}">
       <button onclick="salvar('${c.nome}')">Salvar ${c.letra})</button>
     </div>`).join('');
 }

@@ -16,25 +16,12 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { criarApi } = require('./nucleo.cjs');
-const { criarConfigurar, lojaSql } = require('./configurar.cjs');
-const { sqlNeon } = require('./neon.cjs');
+const { criarManipuladorSite } = require('./generica.cjs');
 
 function montarManipulador(config) {
-  const api = criarApi(config);
-  const configurar = criarConfigurar({
-    loja: lojaSql(sqlNeon), workerNome: config.servico });
-  const paginas = config.paginas || {};
-  return async function tratar(req, env) {
-    const caminho = new URL(req.url).pathname;
-    let resposta = await configurar.tratar(req, env);
-    if (resposta) return resposta;
-    if (caminho.startsWith('/api/')) return api.tratar(req, env);
-    const html = caminho.startsWith('/admin') ? paginas.admin : paginas.index;
-    if (html) return new Response(html,
-      { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
-    return api.tratar(req, env);
-  };
+  // API genérica (health/versão/dados/configurar/objetos) + site no
+  // mesmo endereço; ver api/generica.cjs.
+  return criarManipuladorSite(config);
 }
 
 function criarServidor(config, porta) {
@@ -65,29 +52,30 @@ function embutir(arquivo, retorno) {
     '\nreturn ' + retorno.valor + ';\n})();\n';
 }
 
-// Gera o código do Worker completo: núcleo + Neon + Configurar A–F +
-// páginas (site simples e Admin) embutidas + configuração do projeto.
+// Gera o código do Worker completo: API genérica (núcleo + Neon +
+// Configurar A–F + objetos) + páginas embutidas + config do projeto.
+// Objetos são funções e não vão em JSON: no Worker eles entram como
+// código-fonte em config.objetosCodigo (expressão JS do registro
+// nome -> métodos, usando só o contexto { sql, args, env, admin }).
+// Localmente vale config.objetos (objeto de verdade).
 function montarWorker(config) {
-  const { paginas, ...configApi } = config;
+  const { paginas, objetos, objetosCodigo, ...configApi } = config;
   return '// ' + config.servico + ' Worker ' + (config.versao || '0.1.0') +
     ' — gerado pelo framework-renato (api/servidor.cjs). Não edite aqui.\n' +
     embutir('neon.cjs', { nome: '__neon', valor: '{ sqlNeon }' }) +
     embutir('configurar.cjs',
       { nome: '__configurar', valor: '{ criarConfigurar, lojaSql }' }) +
     embutir('nucleo.cjs', { nome: '__nucleo', valor: '{ criarApi }' }) +
+    embutir('generica.cjs',
+      { nome: '__generica', valor: '{ criarApiGenerica, criarManipuladorSite }' }) +
     'const __config = ' + JSON.stringify(configApi) + ';\n' +
-    'const __paginas = ' + JSON.stringify(paginas || {}) + ';\n' +
-    'const __api = __nucleo.criarApi(__config);\n' +
-    'const __cfg = __configurar.criarConfigurar({ loja: __configurar.lojaSql(__neon.sqlNeon), workerNome: __config.servico });\n' +
-    'export default { async fetch(req, env) {\n' +
-    '  const caminho = new URL(req.url).pathname;\n' +
-    '  const r = await __cfg.tratar(req, env);\n' +
-    '  if (r) return r;\n' +
-    "  if (caminho.startsWith('/api/')) return __api.tratar(req, env);\n" +
-    "  const html = caminho.startsWith('/admin') ? __paginas.admin : __paginas.index;\n" +
-    "  if (html) return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });\n" +
-    '  return __api.tratar(req, env);\n' +
-    '} };\n';
+    '__config.paginas = ' + JSON.stringify(paginas || {}) + ';\n' +
+    '__config.objetos = ' + (objetosCodigo || '{}') + ';\n' +
+    'const __tratar = __generica.criarManipuladorSite(__config, {' +
+    ' criarApi: __nucleo.criarApi,' +
+    ' criarConfigurar: __configurar.criarConfigurar,' +
+    ' lojaSql: __configurar.lojaSql, sqlNeon: __neon.sqlNeon });\n' +
+    'export default { fetch: (req, env) => __tratar(req, env) };\n';
 }
 
 module.exports = { criarServidor, montarWorker, montarManipulador };

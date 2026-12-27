@@ -42,11 +42,22 @@ async function main() {
   assert.ok(!mapa.get('DATABASE_URL').includes('postgresql://'), 'sem valor em claro');
   assert.strictEqual(mapa.get('CLOUDFLARE_ACCOUNT_ID'), 'conta123', 'não-segredo em claro');
 
-  // 3) depois do token salvo, tela trava sem token / com token errado
+  // 3) depois do token salvo: estado abre sem token (só configurada/não,
+  // sem valor) p/ a tela não pedir tudo de novo; salvar/aplicar travam
   r = await cfg.tratar(req('GET', '/api/configurar'), env);
-  assert.strictEqual(r.status, 401);
+  d = await r.json();
+  assert.strictEqual(r.status, 200); assert.strictEqual(d.modo, 'estado');
+  assert.strictEqual(d.exigeTokenParaSalvar, true);
+  assert.strictEqual(d.chaves.find((c) => c.nome === 'ADMIN_TOKEN').configurada, true);
+  assert.ok(!JSON.stringify(d).includes('meu-token-admin'), 'valor nunca volta');
   r = await cfg.tratar(req('GET', '/api/configurar', null, 'errado'), env);
-  assert.strictEqual(r.status, 401);
+  d = await r.json();
+  assert.strictEqual(r.status, 200); assert.strictEqual(d.tokenValido, false);
+  r = await cfg.tratar(req('POST', '/api/configurar',
+    { nome: 'PASTA_BACKUP', valor: 'C:\\Bak' }), env);
+  assert.strictEqual(r.status, 401, 'salvar sem token trava');
+  r = await cfg.tratar(req('POST', '/api/configurar/aplicar', {}), env);
+  assert.strictEqual(r.status, 401, 'aplicar sem token trava');
   r = await cfg.tratar(req('GET', '/api/configurar', null, 'meu-token-admin'), env);
   d = await r.json();
   assert.strictEqual(d.chaves.find((c) => c.nome === 'DATABASE_URL').configurada, true);
@@ -75,6 +86,7 @@ async function main() {
   assert.ok(d.erro.includes('Invalid API Token') && !d.erro.includes('postgresql://'));
 
   console.log('OK — Admin de Configurações: listar sem valor, salvar uma por vez,');
-  console.log('criptografia, trava com token, aplicar (mock) e erro claro.');
+  console.log('criptografia, estado sem token, salvar/aplicar com token,');
+  console.log('aplicar (mock) e erro claro.');
 }
 main().catch((e) => { console.error('FALHOU:', e.message); process.exit(1); });

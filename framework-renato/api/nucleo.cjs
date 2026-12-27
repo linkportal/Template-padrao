@@ -184,7 +184,7 @@ function criarApi(config) {
           try { await sql(env, 'select 1 as ok', []); banco = 'neon conectado'; }
           catch (e) { banco = 'erro: ' + e.message; }
         }
-        return json(200, { ok: true, versao: VERSAO, database: banco, escrita: env.ADMIN_TOKEN ? 'com token Admin' : 'desligada (sem ADMIN_TOKEN)' });
+        return json(200, { ok: true, servico: SERVICO, versao: VERSAO, database: banco, escrita: env.ADMIN_TOKEN ? 'com token Admin' : 'desligada (sem ADMIN_TOKEN)' });
       }
 
       const mDados = caminho.match(/^\/api\/dados\/([a-z_][a-z0-9_]*)$/);
@@ -230,6 +230,7 @@ function criarApi(config) {
   }
 
   async function sql(env, query, params) {
+    if (config.sqlImpl) return config.sqlImpl(env, query, params);
     if (!env.DATABASE_URL) throw Object.assign(new Error('DATABASE_URL não configurada no servidor'), { status: 503 });
     const u = new URL(env.DATABASE_URL);
     const r = await fetch('https://' + u.host + '/sql', {

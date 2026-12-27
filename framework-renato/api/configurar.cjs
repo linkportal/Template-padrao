@@ -11,7 +11,10 @@
 //   POST /api/configurar/aplicar  -> grava DATABASE_URL/ADMIN_TOKEN como
 //                                    secrets do Worker via API Cloudflare
 //
-// Acesso: exige token Admin quando ADMIN_TOKEN existe no servidor ou já
+// Acesso: o GET devolve SÓ o estado (configurada/não, catálogo público
+// A–F) e por isso abre sem token — a tela mostra o que já está salvo em
+// vez de pedir tudo de novo (27/12/2026). Valor nunca sai. Salvar e
+// Aplicar exigem token Admin quando ADMIN_TOKEN existe no servidor ou já
 // foi salvo na configurar. Sem nenhum token ainda (primeira vez), entra
 // em modo inicial: permite salvar as primeiras chaves e depois trava.
 'use strict';
@@ -130,14 +133,21 @@ function criarConfigurar(opcoes) {
     return saida;
   }
 
-  async function exigirAcesso(req, env) {
+  async function estadoAcesso(req, env) {
     const guardados = await valores(env).catch(() => ({}));
     const token = env.ADMIN_TOKEN || guardados.ADMIN_TOKEN;
-    if (!token) return 'inicial'; // primeira vez: ainda sem token, libera e depois trava
     const cab = req.headers.get('x-admin-token') ||
       (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    if (cab !== token) throw erro(401, 'Token Admin ausente ou inválido');
-    return 'admin';
+    if (!token) return { modo: 'inicial', tokenExiste: false, tokenValido: false };
+    const tokenValido = cab !== '' && cab === token;
+    return { modo: tokenValido ? 'admin' : 'estado', tokenExiste: true, tokenValido };
+  }
+
+  async function exigirAcesso(req, env) {
+    const acesso = await estadoAcesso(req, env);
+    if (acesso.modo === 'estado')
+      throw erro(401, 'Token Admin ausente ou inválido — o estado das chaves já está na tela; o token só é preciso para salvar ou aplicar');
+    return acesso.modo;
   }
 
   async function aplicar(env) {
@@ -169,14 +179,19 @@ function criarConfigurar(opcoes) {
     if (!caminho.startsWith('/api/configurar')) return null;
     try {
       if (req.method === 'OPTIONS') return json(204, {});
-      const modo = await exigirAcesso(req, env);
       if (req.method === 'GET' && caminho === '/api/configurar') {
+        // Só estado, sem valor: seguro abrir sem token (modo 'estado').
+        const acesso = await estadoAcesso(req, env);
         const bruto = await loja.listar(env);
-        return json(200, { modo, worker: workerNome, chaves: catalogo.map((c) => ({
+        return json(200, { modo: acesso.modo, tokenExiste: acesso.tokenExiste,
+          tokenValido: acesso.tokenValido,
+          exigeTokenParaSalvar: acesso.tokenExiste && !acesso.tokenValido,
+          worker: workerNome, chaves: catalogo.map((c) => ({
           letra: c.letra, nome: c.nome, rotulo: c.rotulo, ondePegar: c.ondePegar,
           link: c.link, segredo: c.segredo, configurada: Boolean(bruto.get(c.nome)),
         })) });
       }
+      await exigirAcesso(req, env);
       if (req.method === 'POST' && caminho === '/api/configurar') {
         const corpo = await req.json().catch(() => ({}));
         const def = catalogo.find((c) => c.nome === corpo.nome);
@@ -198,7 +213,7 @@ function criarConfigurar(opcoes) {
     }
   }
 
-  return { tratar, aplicar, valores, CATALOGO: catalogo };
+  return { tratar, aplicar, valores, estadoAcesso, CATALOGO: catalogo };
 }
 
 if (typeof module !== 'undefined' && module.exports)
